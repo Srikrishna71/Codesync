@@ -67,6 +67,7 @@ export default function EditorPage() {
     sendChatMessage,
     runCode,
     leaveRoom,
+    retryJoin,
     pushNotification,
   } = useRoomSession({ roomId: roomIdParam, username, mode, token, preferredLanguage, preferredTheme });
 
@@ -178,12 +179,21 @@ export default function EditorPage() {
           <p className="text-sm text-[var(--color-danger)]">
             {errorMessage || 'Could not join this room.'}
           </p>
-          <button
-            onClick={() => navigate('/')}
-            className="mt-4 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-text)] hover:border-[var(--color-accent)]/50"
-          >
-            Back to home
-          </button>
+          <div className="mt-4 flex gap-2">
+            <button
+              onClick={retryJoin}
+              className="flex-1 rounded-lg px-4 py-2 text-sm font-semibold"
+              style={{ backgroundColor: 'var(--color-accent)', color: '#0b0e14' }}
+            >
+              Retry
+            </button>
+            <button
+              onClick={() => navigate('/')}
+              className="flex-1 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-text)] hover:border-[var(--color-accent)]/50"
+            >
+              Back to home
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -203,7 +213,7 @@ export default function EditorPage() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-[var(--color-bg)]">
+    <div data-theme={theme} className="flex h-full flex-col bg-[var(--color-bg)]">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="hidden font-display text-sm font-semibold sm:inline">
@@ -242,7 +252,13 @@ export default function EditorPage() {
       </header>
 
       {usingLocalDraft && (
-        <div className="border-b border-[var(--color-border)] bg-amber-500/10 px-4 py-1.5 text-center text-xs text-amber-400">
+        <div
+          className="border-b border-[var(--color-border)] px-4 py-1.5 text-center text-xs"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-warning) 12%, transparent)',
+            color: 'var(--color-warning)',
+          }}
+        >
           Showing your local draft while reconnecting — it'll sync automatically once the server responds.
         </div>
       )}

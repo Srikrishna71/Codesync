@@ -1,7 +1,7 @@
 const STATE_CONFIG = {
   connected: { label: 'Connected', color: 'var(--color-accent)', pulse: true },
-  connecting: { label: 'Connecting…', color: '#fbbf24', pulse: true },
-  reconnecting: { label: 'Reconnecting…', color: '#fbbf24', pulse: true },
+  connecting: { label: 'Connecting…', color: 'var(--color-warning)', pulse: true },
+  reconnecting: { label: 'Reconnecting…', color: 'var(--color-warning)', pulse: true },
   disconnected: { label: 'Disconnected', color: 'var(--color-danger)', pulse: false },
 };
 
@@ -15,10 +15,10 @@ export default function ConnectionStatus({ connectionState, onReconnect }) {
         style={{ backgroundColor: config.color }}
       />
       <span className="text-[var(--color-text-muted)]">{config.label}</span>
-      {connectionState === 'disconnected' && onReconnect && (
+      {connectionState === 'disconnected' && (
         <button
           onClick={onReconnect}
-          className="ml-1 rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[var(--color-accent)] hover:border-[var(--color-accent)]/60"
+          className="ml-1 text-[var(--color-accent)] hover:underline"
         >
           Retry
         </button>

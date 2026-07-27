@@ -13,10 +13,41 @@
   --color-text: #e4e7ee;
   --color-text-muted: #8891a5;
   --color-accent: #5eead4;
+  --color-accent-text: #0b0e14;
   --color-accent-dim: #2dd4bf33;
   --color-danger: #f87171;
+  --color-warning: #fbbf24;
+  --color-success: #a3e635;
+  --color-border-strong: #2e3547;
   --font-display: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/*
+ * Complete light-theme palette. Every component already reads colors
+ * exclusively through these var(--color-*) tokens (no component has its
+ * own hardcoded palette), so scoping an override block under this one
+ * attribute is enough to re-theme the whole in-room UI at once - no
+ * per-component changes needed beyond the handful of places that used a
+ * one-off literal hex value instead of a token (fixed alongside this).
+ * EditorPage sets data-theme={theme} on the room's root element once
+ * joined; nothing outside a room (landing/auth/dashboard) ever gets this
+ * attribute, so their appearance is unchanged.
+ */
+[data-theme='light'] {
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-raised: #eef0f4;
+  --color-border: #dde1e8;
+  --color-text: #12161f;
+  --color-text-muted: #5b6472;
+  --color-accent: #0d9488;
+  --color-accent-text: #ffffff;
+  --color-accent-dim: #0d948822;
+  --color-danger: #dc2626;
+  --color-warning: #b45309;
+  --color-success: #4d7c0f;
+  --color-border-strong: #c7ccd6;
 }
 
 html, body, #root {
@@ -47,7 +78,7 @@ body {
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2e3547;
+  background: var(--color-border-strong);
 }
 
 @keyframes pulse-dot {

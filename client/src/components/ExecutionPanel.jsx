@@ -10,7 +10,7 @@ const STATUS_LABEL = {
 const STATUS_COLOR = {
   idle: 'var(--color-text-muted)',
   running: 'var(--color-accent)',
-  completed: '#a3e635',
+  completed: 'var(--color-success)',
   failed: 'var(--color-danger)',
 };
 
@@ -21,9 +21,6 @@ function outputForTab(tab, result) {
   return result.compileOutput ?? '';
 }
 
-// Judge0 reports memory in KB; format as MB to one decimal, matching the
-// "12.3 MB" style requested. 0/null (e.g. a compile failure never ran)
-// displays as a plain "0 MB" rather than "0.0 MB".
 function formatMemory(memoryKb) {
   if (!memoryKb) return '0 MB';
   return `${(memoryKb / 1024).toFixed(1)} MB`;
@@ -43,7 +40,7 @@ function ExecutionMeta({ executionState, executionResult, language }) {
   const succeeded = executionState === 'completed';
   const title = succeeded ? 'Execution Successful' : 'Execution Failed';
   const icon = succeeded ? '✓' : '✗';
-  const color = succeeded ? '#a3e635' : 'var(--color-danger)';
+  const color = succeeded ? 'var(--color-success)' : 'var(--color-danger)';
 
   return (
     <div className="border-b border-[var(--color-border)] px-3 py-2 font-display text-xs">
@@ -98,20 +95,16 @@ export default forwardRef(function ExecutionPanel(
     clearConsole: () => setCleared(true),
   }));
 
-  // A fresh run always supersedes a manually-cleared console.
   useEffect(() => {
     if (isRunning) setCleared(false);
   }, [isRunning]);
 
-  // Auto-scroll to the latest output whenever a new result lands.
   useEffect(() => {
     if (outputRef.current) {
       outputRef.current.scrollTop = outputRef.current.scrollHeight;
     }
   }, [executionResult, activeTab]);
 
-  // Jump to whichever tab actually has content once a run completes, so a
-  // compile error (which lands in "compile", not "stdout") isn't missed.
   useEffect(() => {
     if (!executionResult) return;
     if (executionResult.compileOutput) setActiveTab('compile');
@@ -139,10 +132,16 @@ export default forwardRef(function ExecutionPanel(
           disabled={!canRun || isRunning}
           title={!canRun ? unsupportedReason : 'Run (Ctrl/Cmd+Enter)'}
           className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-          style={{ backgroundColor: 'var(--color-accent)', color: '#0b0e14' }}
+          style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-accent-text)' }}
         >
           {isRunning ? (
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#0b0e14]/30 border-t-[#0b0e14]" />
+            <span
+              className="h-3 w-3 animate-spin rounded-full border-2"
+              style={{
+                borderColor: 'color-mix(in srgb, var(--color-accent-text) 30%, transparent)',
+                borderTopColor: 'var(--color-accent-text)',
+              }}
+            />
           ) : (
             '▶'
           )}

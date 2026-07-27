@@ -26,7 +26,7 @@ const NOTIFICATION_TTL = 4000;
  * @param {'create'|'join'} opts.mode
  */
 export function useRoomSession({ roomId, username, mode, token, preferredLanguage, preferredTheme }) {
-  const { socket, isConnected, connectionState } = useSocket();
+  const { socket, isConnected, connectionState, reconnectManually } = useSocket();
 
   const tokenRef = useRef(token);
   tokenRef.current = token;
@@ -56,6 +56,18 @@ export function useRoomSession({ roomId, username, mode, token, preferredLanguag
   const hasEverJoinedRef = useRef(false);
   const hasLeftRef = useRef(false);
   const versionRef = useRef(0);
+  const joinTimeoutRef = useRef(null);
+
+  function clearJoinTimeout() {
+    if (joinTimeoutRef.current) {
+      clearTimeout(joinTimeoutRef.current);
+      joinTimeoutRef.current = null;
+    }
+  }
+
+  // Always cleared on unmount so a late timeout firing never touches state
+  // after the component is gone.
+  useEffect(() => clearJoinTimeout, []);
 
   const pushNotification = useCallback((text, tone = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -102,17 +114,20 @@ export function useRoomSession({ roomId, username, mode, token, preferredLanguag
     if (!isConnected) hasRequestedForThisConnectionRef.current = false;
   }, [isConnected]);
 
-  // Fires on the initial connect AND on every reconnect (isConnected going
-  // false -> true again). The first-ever attempt in 'create' mode creates a
-  // room; every other case - initial join, or any later rejoin after a drop -
-  // rejoins the now-known room. This single effect covers both "join" and
-  // "reconnect" so there's no separate, easy-to-forget reconnect path.
-  useEffect(() => {
-    if (!isConnected || !usernameRef.current || hasLeftRef.current) return;
-    if (hasRequestedForThisConnectionRef.current) return;
-    hasRequestedForThisConnectionRef.current = true;
+  const JOIN_TIMEOUT_MS = 12000;
 
+  function attemptJoin() {
+    if (!usernameRef.current || hasLeftRef.current) return;
+
+    setErrorMessage(null);
     setStatus((prev) => (prev === 'joined' ? 'reconnecting' : 'joining'));
+
+    clearJoinTimeout();
+    joinTimeoutRef.current = setTimeout(() => {
+      if (hasEverJoinedRef.current) return; // already succeeded in the meantime
+      setStatus('error');
+      setErrorMessage('Unable to connect to the room. Please check your connection and try again.');
+    }, JOIN_TIMEOUT_MS);
 
     if (!hasEverJoinedRef.current && modeRef.current === 'create') {
       socket.emit('create-room', {
@@ -130,10 +145,44 @@ export function useRoomSession({ roomId, username, mode, token, preferredLanguag
         token: tokenRef.current,
       });
     }
-  }, [isConnected, socket, preferredLanguage, preferredTheme]);
+  }
+
+  // Fires on the initial connect, on every reconnect (isConnected going
+  // false -> true again), AND whenever `username` transitions from unset to
+  // set. That last one matters for a direct room-URL visit: the socket is
+  // typically already connected by the time the page loads, but there's no
+  // username yet (the name-entry form hasn't been filled in) - without
+  // `username` in this dependency array, submitting that form never
+  // re-triggered this effect, so join-room was never emitted and the UI was
+  // stuck on "Joining room..." forever. This was the root cause.
+  useEffect(() => {
+    if (!isConnected || !usernameRef.current || hasLeftRef.current) return;
+    if (hasRequestedForThisConnectionRef.current) return;
+    hasRequestedForThisConnectionRef.current = true;
+    attemptJoin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConnected, socket, username, preferredLanguage, preferredTheme]);
+
+  /**
+   * Lets the UI recover from the join-timeout (or any error) without a full
+   * page refresh, per the "Retry" button requirement. If the socket is
+   * currently disconnected, this kicks a manual reconnect - the effect
+   * above will then re-attempt automatically once isConnected flips back to
+   * true. If it's already connected, it just re-attempts directly.
+   */
+  function retryJoin() {
+    hasRequestedForThisConnectionRef.current = false;
+    if (!isConnected) {
+      reconnectManually();
+    } else {
+      hasRequestedForThisConnectionRef.current = true;
+      attemptJoin();
+    }
+  }
 
   useEffect(() => {
     function handleRoomCreated(data) {
+      clearJoinTimeout();
       hasEverJoinedRef.current = true;
       roomIdRef.current = data.roomId;
       setActiveRoomId(data.roomId);
@@ -148,6 +197,7 @@ export function useRoomSession({ roomId, username, mode, token, preferredLanguag
     }
 
     function handleRoomJoined(data) {
+      clearJoinTimeout();
       hasEverJoinedRef.current = true;
       roomIdRef.current = data.roomId;
       setActiveRoomId(data.roomId);
@@ -210,11 +260,17 @@ export function useRoomSession({ roomId, username, mode, token, preferredLanguag
     }
 
     function handleError(err) {
+      clearJoinTimeout();
       if (!hasEverJoinedRef.current) {
         setStatus('error');
       }
-      setErrorMessage(err.message);
-      pushNotification(err.message, 'error');
+      // The server's raw message ('Room "xxx" does not exist.') is accurate
+      // but not the copy asked for; substitute the specific requested
+      // wording for this one well-known case, and use the server's message
+      // as-is for everything else.
+      const message = err.code === 'ROOM_NOT_FOUND' ? 'Room not found or has expired.' : err.message;
+      setErrorMessage(message);
+      pushNotification(message, 'error');
     }
 
     socket.on('room-created', handleRoomCreated);
@@ -348,6 +404,7 @@ export function useRoomSession({ roomId, username, mode, token, preferredLanguag
     sendChatMessage,
     runCode,
     leaveRoom,
+    retryJoin,
     pushNotification,
   };
 }

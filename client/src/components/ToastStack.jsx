@@ -1,6 +1,6 @@
 const TONE_COLOR = {
   join: 'var(--color-accent)',
-  leave: '#8891a5',
+  leave: 'var(--color-text-muted)',
   error: 'var(--color-danger)',
   info: 'var(--color-accent)',
 };
